@@ -836,6 +836,8 @@ function openJobForm(jobId) {
 
   const body = document.getElementById('modalBody');
   body.innerHTML = '<div style="margin-bottom:10px"><button class="btn btn-white btn-sm" onclick="openDayModal(selectedDayStr)">&#8592; Back</button></div>'
+    + '<div class="form-group"><label>Job Date' + (job ? ' <span id="fDateMoveNote" style="text-transform:none;letter-spacing:0;font-weight:600;color:#e63946;"></span>' : '') + '</label>'
+    + '<input type="date" id="fJobDate" value="' + esc(job ? job.job_date : selectedDayStr) + '" onchange="onJobDateChange()" style="max-width:220px;cursor:pointer;"></div>'
     + '<div class="form-row2" style="margin-bottom:12px;">'
     + '<div class="form-group" style="margin:0"><label>Job Number</label><input type="text" id="fJobNum" value="' + (job ? job.job_number || '' : '') + '" placeholder="e.g. 00045231"></div>'
     + '<div class="form-group" style="margin:0"><label>Location Name</label><input type="text" id="fLocName" value="' + (job ? job.location_name || '' : '') + '" placeholder="e.g. McDonalds - Springfield"></div>'
@@ -853,15 +855,42 @@ function openJobForm(jobId) {
     + '<div class="form-actions"><button class="btn btn-white" onclick="openDayModal(selectedDayStr)">Cancel</button><button class="btn btn-green" onclick="submitJobForm()">Save Job</button></div>';
 }
 
+function onJobDateChange() {
+  const input = document.getElementById('fJobDate');
+  const ds = input.value;
+  if (!ds) return;
+  // Refresh OFF markers on tech chips for the newly picked date
+  const offNames = offOn(ds).map(o => o.tech);
+  document.querySelectorAll('#techList .tech-chip').forEach(btn => {
+    const name = btn.dataset.name;
+    const off = offNames.includes(name);
+    btn.classList.toggle('is-off', off);
+    const tag = btn.querySelector('.chip-off');
+    if (off && !tag) { btn.insertAdjacentHTML('beforeend', '<span class="chip-off">OFF</span>'); btn.title = name + ' is marked off this day'; }
+    if (!off && tag) { tag.remove(); btn.removeAttribute('title'); }
+  });
+  const note = document.getElementById('fDateMoveNote');
+  if (note) note.textContent = ds !== selectedDayStr ? '- will move to ' + fmtShort(ds) + ' on save' : '';
+}
+
 function toggleTech(btn) { btn.classList.toggle('selected'); document.getElementById('techCountLabel').textContent = document.querySelectorAll('#techList .tech-chip.selected').length; }
 
 function submitJobForm() {
   const locName = document.getElementById('fLocName').value.trim();
   if (!locName) { alert('Location name is required.'); return; }
+  const newDate = document.getElementById('fJobDate').value;
+  if (!newDate) { alert('Job date is required.'); return; }
   const existing = editingJobId ? jobs.find(j => j.id == editingJobId) : null;
+  if (newDate !== selectedDayStr) {
+    // Follow the job to its new date so the day view opens there after saving
+    selectedDayStr = newDate;
+    const nd = parseDate(newDate);
+    currentYear = nd.getFullYear();
+    currentMonth = nd.getMonth();
+  }
   saveJob({
     id: editingJobId || null,
-    job_date: selectedDayStr,
+    job_date: newDate,
     job_number: document.getElementById('fJobNum').value.trim(),
     location_name: locName,
     address: document.getElementById('fAddress').value.trim(),
